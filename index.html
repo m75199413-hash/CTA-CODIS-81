@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Atlas tactique | CTA CODIS 81</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=DM+Mono:wght@400;500&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet" />
+	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+	<style>
+		:root {
+			--ink: #17232b;
+			--ink-soft: #30414a;
+			--paper: #f4f6f2;
+			--line: #d7dedb;
+			--signal: #c9e64b;
+			--signal-dark: #89a91f;
+			--muted: #75848a;
+			--shadow: 0 18px 42px rgba(20, 35, 42, .14);
+		}
+
+		* { box-sizing: border-box; }
+		html, body { height: 100%; margin: 0; }
+		body { background: var(--paper); color: var(--ink); font-family: Manrope, sans-serif; overflow: hidden; }
+		button, input { font: inherit; }
+		button { cursor: pointer; }
+
+		.app-shell { display: grid; grid-template-rows: 70px 1fr; height: 100vh; }
+		.topbar { background: var(--ink); color: white; display: flex; align-items: center; justify-content: space-between; padding: 0 25px; z-index: 1000; }
+		.brand { display: flex; align-items: center; gap: 13px; }
+		.brand-mark { display: grid; place-items: center; width: 37px; height: 37px; background: var(--signal); color: var(--ink); font-family: 'Barlow Condensed', sans-serif; font-size: 21px; font-weight: 700; letter-spacing: .03em; }
+		.brand-name { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; letter-spacing: .08em; line-height: 1; text-transform: uppercase; }
+		.brand-sub { color: #9eabb0; font-size: 10px; font-weight: 700; letter-spacing: .16em; margin-top: 5px; text-transform: uppercase; }
+		.top-meta { align-items: center; display: flex; gap: 23px; }
+		.live-status { align-items: center; display: flex; gap: 8px; color: #cbd3d4; font-family: 'DM Mono', monospace; font-size: 11px; text-transform: uppercase; }
+		.live-dot { background: var(--signal); border-radius: 50%; box-shadow: 0 0 0 4px rgba(201,230,75,.16); height: 7px; width: 7px; }
+		.clock { border-left: 1px solid #43535b; color: var(--signal); font-family: 'DM Mono', monospace; font-size: 12px; padding-left: 23px; }
+
+		.workspace { display: grid; grid-template-columns: 1fr; min-height: 0; }
+
+		.map-stage { min-width: 0; position: relative; }
+		#map { height: 100%; width: 100%; }
+		.leaflet-container { background: #dfe8e5; font-family: Manrope, sans-serif; }
+		.leaflet-control-zoom { border: 0 !important; box-shadow: var(--shadow) !important; margin: 25px !important; }
+		.leaflet-control-zoom a { background: var(--ink) !important; border: 0 !important; color: white !important; font-size: 20px !important; line-height: 31px !important; height: 32px !important; width: 32px !important; }
+		.leaflet-control-zoom a:hover { background: var(--signal-dark) !important; }
+		.leaflet-control-attribution { background: rgba(250,252,250,.78) !important; }
+		.map-tools { bottom: 25px; display: flex; gap: 8px; position: absolute; right: 25px; z-index: 500; }
+		.tool-button { align-items: center; background: var(--ink); border: 0; color: white; display: flex; gap: 8px; min-height: 38px; padding: 0 13px; transition: background .2s, transform .2s; }
+		.tool-button:hover { background: var(--signal-dark); transform: translateY(-2px); }
+		.tool-button.active { background: var(--signal); color: var(--ink); }
+		.tool-button svg { height: 15px; width: 15px; }
+		.tool-label { font-family: 'DM Mono', monospace; font-size: 10px; text-transform: uppercase; }
+		.coordinates { background: rgba(23,35,43,.9); bottom: 25px; color: var(--signal); font-family: 'DM Mono', monospace; font-size: 10px; left: 25px; padding: 9px 11px; position: absolute; z-index: 500; }
+		.leaflet-popup-content-wrapper { border-radius: 0; box-shadow: var(--shadow); }
+		.leaflet-popup-content { font-family: Manrope, sans-serif; font-size: 12px; margin: 14px 16px; }
+		.popup-title { font-family: 'Barlow Condensed', sans-serif; font-size: 17px; text-transform: uppercase; }
+		.popup-detail { color: var(--muted); font-family: 'DM Mono', monospace; font-size: 10px; margin-top: 4px; }
+
+		@media (max-width: 720px) {
+			body { overflow: auto; }
+			.app-shell { grid-template-rows: 62px auto; min-height: 100vh; }
+			.topbar { padding: 0 16px; }
+			.brand-name { font-size: 18px; }
+			.brand-sub, .live-status { display: none; }
+			.clock { border: 0; padding-left: 0; }
+			.workspace { display: flex; flex-direction: column; }
+			.map-stage { height: calc(100vh - 267px); min-height: 430px; }
+			.map-tools { bottom: 16px; right: 16px; }
+			.tool-label { display: none; }
+			.tool-button { min-height: 42px; padding: 0 12px; }
+			.coordinates { bottom: 16px; left: 16px; }
+			.leaflet-control-zoom { margin: 16px !important; }
+		}
+	</style>
+</head>
+<body>
+	<div class="app-shell">
+		<header class="topbar">
+			<div class="brand">
+				<div class="brand-mark">81</div>
+				<div><div class="brand-name">Atlas tactique</div><div class="brand-sub">CTA / CODIS du Tarn</div></div>
+			</div>
+			<div class="top-meta"><div class="live-status"><span class="live-dot"></span> Système opérationnel</div><div class="clock" id="clock">--:--:-- UTC+2</div></div>
+		</header>
+
+		<main class="workspace">
+			<section class="map-stage" aria-label="Carte tactique de la France">
+				<div id="map"></div>
+				<div class="coordinates" id="coordinates">49.0000° N&nbsp;&nbsp; 2.0000° E</div>
+				<div class="map-tools">
+					<button class="tool-button" id="locate" title="Revenir à la vue France"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="tool-label">Vue France</span></button>
+				</div>
+			</section>
+		</main>
+	</div>
+
+	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+	<script>
+		const franceBounds = [[41.2, -5.5], [51.3, 9.7]];
+		const map = L.map('map', { zoomControl: true, minZoom: 5, maxZoom: 18 }).fitBounds(franceBounds);
+		L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+
+		document.getElementById('locate').addEventListener('click', () => map.fitBounds(franceBounds, { animate: true }));
+		map.on('mousemove', event => { document.getElementById('coordinates').textContent = event.latlng.lat.toFixed(4) + '° N   ' + event.latlng.lng.toFixed(4) + '° E'; });
+		const clock = document.getElementById('clock');
+		const updateClock = () => { clock.textContent = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()) + ' UTC+2'; };
+		updateClock(); setInterval(updateClock, 1000);
+	</script>
+</body>
+</html>
